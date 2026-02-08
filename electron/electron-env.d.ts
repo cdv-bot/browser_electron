@@ -31,6 +31,8 @@ interface Window {
     reload: () => void
     getUrl: () => Promise<string>
     onUrlChanged: (callback: (url: string) => void) => () => void
+    onLoadingStart: (callback: () => void) => () => void
+    onLoadingEnd: (callback: () => void) => () => void
   }
 }
 

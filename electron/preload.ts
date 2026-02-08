@@ -30,5 +30,15 @@ contextBridge.exposeInMainWorld('browser', {
     const listener = (_event: any, url: string) => callback(url)
     ipcRenderer.on('browser:url-changed', listener)
     return () => ipcRenderer.off('browser:url-changed', listener)
+  },
+  onLoadingStart: (callback: () => void) => {
+    const listener = () => callback()
+    ipcRenderer.on('browser:loading-start', listener)
+    return () => ipcRenderer.off('browser:loading-start', listener)
+  },
+  onLoadingEnd: (callback: () => void) => {
+    const listener = () => callback()
+    ipcRenderer.on('browser:loading-end', listener)
+    return () => ipcRenderer.off('browser:loading-end', listener)
   }
 })

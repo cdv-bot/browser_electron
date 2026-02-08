@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 const TopBar = () => {
     const [url, setUrl] = useState('')
     const [inputUrl, setInputUrl] = useState('')
+    const [isLoading, setIsLoading] = useState(false)
 
     useEffect(() => {
         // Initial URL
@@ -12,12 +13,20 @@ const TopBar = () => {
         })
 
         // Listen for URL changes
-        const removeListener = window.browser.onUrlChanged((newUrl: string) => {
+        const removeUrlListener = window.browser.onUrlChanged((newUrl: string) => {
             setUrl(newUrl)
             setInputUrl(newUrl)
         })
 
-        return () => removeListener()
+        // Listen for loading state
+        const removeStartListener = window.browser.onLoadingStart(() => setIsLoading(true))
+        const removeEndListener = window.browser.onLoadingEnd(() => setIsLoading(false))
+
+        return () => {
+            removeUrlListener()
+            removeStartListener()
+            removeEndListener()
+        }
     }, [])
 
     const handleNavigate = (e: React.FormEvent) => {
@@ -47,18 +56,31 @@ const TopBar = () => {
                     className="p-2 hover:bg-[#40444b] rounded-full text-white transition-colors"
                     title="Reload"
                 >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /></svg>
+                    {isLoading ? (
+                        <svg className="animate-spin" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+                        </svg>
+                    ) : (
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /></svg>
+                    )}
                 </button>
             </div>
 
-            <form onSubmit={handleNavigate} className="flex-1">
+            <form onSubmit={handleNavigate} className="flex-1 relative">
                 <input
                     type="text"
                     value={inputUrl}
                     onChange={(e) => setInputUrl(e.target.value)}
                     placeholder="Search or enter URL"
-                    className="w-full bg-[#202225] text-white px-4 py-1.5 rounded-full outline-none focus:ring-2 focus:ring-[#5865f2] border border-transparent transition-all"
+                    className={`w-full bg-[#202225] text-white px-4 py-1.5 rounded-full outline-none focus:ring-2 focus:ring-[#5865f2] border border-transparent transition-all ${isLoading ? 'pr-10' : ''}`}
                 />
+                {isLoading && (
+                     <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                        <svg className="animate-spin text-[#5865f2]" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+                        </svg>
+                    </div>
+                )}
             </form>
 
             <div className="flex gap-2">

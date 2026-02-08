@@ -1,9 +1,26 @@
+import axios from 'axios'
 import { app, BrowserWindow, BrowserView, ipcMain } from 'electron'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { Server } from 'proxy-chain'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
+
+// Start Local Proxy Server (Direct Connection)
+const proxyServer = new Server({
+  port: 0, // Random port
+  verbose: true,
+  prepareRequestFunction: () => {
+    return {
+       // No upstream proxy, direct connection
+    };
+  },
+});
+
+proxyServer.listen(async () => {
+  console.log(`Local Proxy Server is listening on port ${proxyServer.port}`);
+});
 
 // The built directory structure
 //
@@ -45,6 +62,17 @@ function createWindow() {
   })
   win.setBrowserView(view)
 
+  // Configure proxy for the BrowserView
+  // Wait for proxy port if it's dynamic, though Server.port should be available after listen
+  view.webContents.session.setProxy({
+    proxyRules: `http://127.0.0.1:${proxyServer.port}`,
+    proxyBypassRules: 'localhost'
+  }).then(() => {
+    console.log(`BrowserView is using local proxy at port ${proxyServer.port}`);
+  }).catch((err) => {
+    console.error('Failed to set proxy:', err);
+  });
+
   // Top bar height is 60px
   const updateViewBounds = () => {
     if (win && view) {
@@ -54,6 +82,8 @@ function createWindow() {
   }
 
   win.on('resize', updateViewBounds)
+  
+  // Set initial bounds
   updateViewBounds()
 
   if (VITE_DEV_SERVER_URL) {
@@ -70,6 +100,27 @@ function createWindow() {
   view.webContents.on('did-navigate-in-page', (_, url) => {
     win?.webContents.send('browser:url-changed', url)
   })
+
+  // Handle loading events
+  view.webContents.on('did-start-loading', () => {
+    win?.webContents.send('browser:loading-start')
+  })
+
+  view.webContents.on('did-stop-loading', () => {
+    win?.webContents.send('browser:loading-end')
+  })
+
+  // Retry on error (Simple reload)
+  view.webContents.on('did-fail-load', async (event, errorCode, errorDescription, validatedURL) => {
+    console.log(`Failed to load ${validatedURL}: ${errorDescription} (${errorCode})`);
+    if (errorCode === -105 || errorCode === -102 || errorCode === -118 || errorCode === -3 || errorCode === -111) { 
+        console.log('Retrying...');
+        // Wait a bit before reloading to avoid rapid loops
+        setTimeout(() => {
+           view?.webContents.reload();
+        }, 3000);
+    }
+  });
 }
 
 // IPC Handlers
